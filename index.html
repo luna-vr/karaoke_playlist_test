@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カラオケ履歴プレイリスト</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c30;--border:#2b3955;--text:#e9eefb;--muted:#9baac5;--accent:#60bcff}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(circle at 95% 0%,#183659 0%,transparent 32%),var(--bg)}
+.shell{max-width:880px;margin:auto;padding:20px 16px 48px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:13px}
+.playerwrap{background:#000;border:1px solid var(--border);border-radius:12px;overflow:hidden;aspect-ratio:16/9}
+.playerwrap iframe,.playerwrap #player{width:100%;height:100%;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+button{appearance:none;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer}
+button:hover{border-color:#4b9bdb}
+button.on{background:#1d4e79;border-color:#4b9bdb}
+.now{color:var(--muted);font-size:13px;margin:4px 0 14px;min-height:1.6em}
+.now b{color:var(--text)}
+ol{list-style:none;margin:0;padding:0;counter-reset:trk}
+li{display:flex;gap:10px;align-items:baseline;padding:9px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:linear-gradient(155deg,#141f36,#101828);cursor:pointer}
+li:hover{border-color:#4b9bdb}
+li.playing{border-color:var(--accent);background:#16283f}
+li .no{color:var(--muted);font-size:12px;min-width:2em;text-align:right}
+li .t{flex:1;min-width:0}
+li .found{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li .badge{color:var(--muted);font-size:11px;border:1px solid var(--border);border-radius:999px;padding:1px 8px;white-space:nowrap}
+li.unresolved{opacity:.75}
+footer{margin-top:20px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <h1>カラオケ履歴プレイリスト</h1>
+  <p class="sub">2026年11月28日 のカラオケ履歴から作成。全61曲（再生できる動画が見つかったもの 60曲）。曲をクリックすると再生が始まり、終わると自動で次へ進みます。</p>
+  <div class="playerwrap"><div id="player"></div></div>
+  <div class="controls">
+    <button id="btnPrev" type="button">⏮ 前へ</button>
+    <button id="btnPlay" type="button">▶ 再生 / ⏸ 一時停止</button>
+    <button id="btnNext" type="button">次へ ⏭</button>
+    <button id="btnShuffle" type="button">🔀 シャッフル: OFF</button>
+    <button id="btnRepeat" type="button">🔁 リピート: 全曲</button>
+  </div>
+  <p class="now" id="nowPlaying">曲を選んでください。</p>
+  <ol id="trackList"></ol>
+  <footer>動画はYouTubeで検索して最初に見つかったものを表示しています。元の動画と違う場合があります。「検索」バッジの曲は、クリックするとYouTubeの検索結果を開きます。</footer>
+</div>
+<script>
+var TRACKS = [{"title": "あだぽしゃ", "query": "▲094734 【ニコカラ】あだぽしゃ【off vocal】", "videoId": "eLO46FBRMKk", "foundTitle": "【ニコカラ】あだぽしゃ【off vocal】"}, {"title": "雨とペトラ", "query": "▲072258 【ニコカラ】雨とペトラ ～off vocal～", "videoId": "PLCUl3ue_7M", "foundTitle": "【ニコカラ】雨とペトラ Kowappa Remix【off vocal】"}, {"title": "調子のっちゃって", "query": "[Lyrics] 調子のっちゃって - Off Main Vocal / 藤井 風", "videoId": "BfrBj72nPYU", "foundTitle": "[Lyrics] 調子のっちゃって - Off Main Vocal / 藤井 風"}, {"title": "雨とカプチーノ", "query": "【生音カラオケ】雨とカプチーノ / ヨルシカ 【Off Vocal】", "videoId": "t-lZNn2h64I", "foundTitle": "【生音カラオケ】雨とカプチーノ / ヨルシカ 【Off Vocal】"}, {"title": "ヒッチコック", "query": "【カラオケ】ヒッチコック / ヨルシカ", "videoId": "nDN_pBpGChI", "foundTitle": "【カラオケ】ヒッチコック / ヨルシカ"}, {"title": "からくりピエロ", "query": "【カラオケ】からくりピエロ / 40mP feat. 初音ミク", "videoId": "4aMQ8P_OpFc", "foundTitle": "【カラオケ】からくりピエロ / 40mP feat. 初音ミク"}, {"title": "四季ノ唄", "query": "【カラオケ】四季ノ唄/MINMI", "videoId": "VjOD9VOnHE8", "foundTitle": "【カラオケ】四季ノ唄/MINMI"}, {"title": "BE MY BABY", "query": "BE MY BABY", "videoId": "jSPpbOGnFgk", "foundTitle": "The Ronettes - Be My Baby (Official Audio)"}, {"title": "ドライフラワー", "query": "Karaoke♬ Dry Flower - Yuuri 【No Guide Melody】 Instrumental", "videoId": "iADQLJpV9BI", "foundTitle": "Karaoke♬ Dry Flower - Yuuri 【No Guide Melody】 Instrumental"}, {"title": "1978", "query": "1978", "videoId": "FksH3VG8Ros", "foundTitle": "1978年『グリース』公開初日の夜――24人のティーン・アイドル、あの頃と今。レッドカーペットはなし"}, {"title": "IRIS OUT", "query": "米津玄師「IRIS OUT」(Off Main Vocal)", "videoId": "pxlqEoxzAT0", "foundTitle": "米津玄師「IRIS OUT」(Off Main Vocal)"}, {"title": "Up", "query": "Up (Feat. Ever, DeepWHITE)", "videoId": "OGS3PTvccuw", "foundTitle": "Up (Feat. Ever, DeepWHITE)"}, {"title": "WAITED FOR A LIFETIME", "query": "WAITED FOR A LIFETIME", "videoId": "vU36kq5BzYc", "foundTitle": "SG Lewis - Lifetime"}, {"title": "U.S.A.", "query": "U.S.A.", "videoId": "sr--GVIoluU", "foundTitle": "DA PUMP / U.S.A. (short ver.)"}, {"title": "ゆけむり魂温泉 II", "query": "▲087472 【東方ニコカラ】 ゆけむり魂温泉 II 【魂音泉】", "videoId": "7QSHa7mPWF8", "foundTitle": "【東方ニコカラ】 ゆけむり魂温泉 II 【魂音泉】"}, {"title": "Hands", "query": "Hands (feat. AO, らっぷびと) / 魂音泉 [Music Video]", "videoId": "bdzstYL4tnQ", "foundTitle": "Hands (feat. AO, らっぷびと) / 魂音泉 [Music Video]"}, {"title": "ヤラララ", "query": "■263267 ヤラララ ／ ABM(AnythingBecomeMoe) on vocal", "videoId": "T24rF_x0TmQ", "foundTitle": "[MV] ABM - 'ヤラララ' (YARARARA) feat. 重音テト"}, {"title": "SPEED DEMON", "query": "Lucy Bedroque - SPEED DEMON (Instrumental)", "videoId": "STBy33LmUYw", "foundTitle": "Lucy Bedroque - SPEED DEMON (Instrumental)"}, {"title": "ジョジョ ～その血の運命～", "query": "【カラオケ】ジョジョ～その血の運命～/富永TOMMY弘明", "videoId": "1uexufBD5VU", "foundTitle": "【カラオケ】ジョジョ～その血の運命～/富永TOMMY弘明"}, {"title": "S.C.R.E.A.M", "query": "【ニコカラ】S.C.R.E.A.M [DYES IWASAKI feat.RainyBlueBell]_ON Vocal　パート分け有", "videoId": "omHZ8EUo228", "foundTitle": "【ニコカラ】S.C.R.E.A.M [DYES IWASAKI feat.RainyBlueBell]_ON Vocal　パート分け有"}, {"title": "劣等上等", "query": "■018128 劣等上等／Giga feat.鏡音リン･レン【期間限定】", "videoId": "oEkGC2HV7rc", "foundTitle": "Giga - '劣等上等'(BRING IT ON) ft.鏡音リン・レン【MV】"}, {"title": "ロミオとシンデレラ", "query": "練習用カラオケ♬ ロミオとシンデレラ feat.初音ミク - ロミオとシンデレラ 【ガイドメロディ付】 インスト, BGM, 歌詞 ふりがな", "videoId": "VWghoACFXsw", "foundTitle": "ロミオとシンデレラ 【3DPV】 Romeo and Cinderella karaoke 【初音ミク】"}, {"title": "Beat It", "query": "【Michael Jackson】Beat it  日本語訳 和訳", "videoId": "DjGB5mgk5PQ", "foundTitle": "【Michael Jackson】Beat it  日本語訳 和訳"}, {"title": "グッバイ宣言", "query": "■095659 グッバイ宣言 - Chinozo", "videoId": "dHXC_ahjtEE", "foundTitle": "Chinozo 'グッバイ宣言' feat.FloweR"}, {"title": "瞬間センチメンタル", "query": "【カラオケ】瞬間センチメンタル/SCANDAL", "videoId": "cvFRcj13740", "foundTitle": "【カラオケ】瞬間センチメンタル/SCANDAL"}, {"title": "悪ノ召使", "query": "▲028292 【ニコカラ】悪ノ召使（ガイドメロディ付き ）", "videoId": "RnO96AyugVs", "foundTitle": "【Kagamine Len】 悪ノ召使 / The Servant of Evil 【Fanmade PV】 (Sub Eng & Esp)"}, {"title": "リバーシブル・キャンペーン", "query": "【ニコカラ】リバーシブル・キャンペーン《off vocal》", "videoId": "Sjp89WsogeE", "foundTitle": "【ニコカラ】リバーシブル・キャンペーン《off vocal》"}, {"title": "Lemon", "query": "■155671 [カラオケガイドあり]　米津玄師  / Lemon / レモン （ドラマ『アンナチュラル』主題歌）[Instruments オフボーカル]（歌詞付きフル）", "videoId": "nGgFbWpYT8c", "foundTitle": "[カラオケガイドなし]　米津玄師  / Lemon / レモン （ドラマ『アンナチュラル』主題歌）[Instruments オフボーカル]（歌詞付きフル）"}, {"title": "BRAIN", "query": "【Kanaria】BRAIN", "videoId": "h4HkXR3NSI4", "foundTitle": "【Kanaria】BRAIN"}, {"title": "Alice in 冷凍庫", "query": "【ニコカラ】Alice in 冷凍庫【off vocal】", "videoId": "c6ws_juCeZU", "foundTitle": "【ニコカラ】Alice in 冷凍庫【off vocal】"}, {"title": "アスノヨゾラ哨戒班", "query": "練習用カラオケ♬ アスノヨゾラ哨戒班 feat. IA - Orangestar 【ガイドメロディ付】 インスト, 歌詞 ふりがな", "videoId": "NZwos9Zp_zg", "foundTitle": "練習用カラオケ♬ アスノヨゾラ哨戒班 feat. IA - Orangestar 【ガイドメロディ付】 インスト, 歌詞 ふりがな"}, {"title": "アイのシナリオ", "query": "【ニコカラ】 アイのシナリオ 【on vocal】", "videoId": "m4okQxjwLww", "foundTitle": "【ニコカラ】アイのシナリオ ~かましょ Acoustic Arrange~.男性キー【offvocal】"}, {"title": "プライド革命", "query": "【カラオケ】プライド革命 / CHiCO with HoneyWorks", "videoId": "EyJHDT2tSxw", "foundTitle": "【カラオケ】プライド革命 / CHiCO with HoneyWorks"}, {"title": "イマジネーション", "query": "■248798 【ガイドなし】イマジネーション/SPYAIR", "videoId": "9krsPEBN7-w", "foundTitle": "[Mp3/Audio] SPYAIR - Imagination ( Best )"}, {"title": "決戦スピリット", "query": "[Off Vocal] 決戦スピリット / Kessen supiritto", "videoId": "6F-N0WczSVM", "foundTitle": "[Lyrics] 決戦スピリット - Off Main Vocal / CHiCO with HoneyWorks"}, {"title": "花に亡霊", "query": "【花に亡霊/ヨルシカ】カラオケ/オフボーカル【高音質】原曲キー", "videoId": "9lVPAWLWtWc", "foundTitle": "ヨルシカ - 花に亡霊（OFFICIAL VIDEO）"}, {"title": "烈車戦隊トッキュウジャー", "query": "【ガイドなし】烈車戦隊トッキュウジャー/伊勢大貴【カラオケ】", "videoId": "HKAkWtmJHgc", "foundTitle": "【ガイドなし】烈車戦隊トッキュウジャー/伊勢大貴【カラオケ】"}, {"title": "ユルファ", "query": "【MV】ユルファ(Yurufuwa) / センラ×nqrse×luz【オリジナル曲】", "videoId": "WuYidoJJZPE", "foundTitle": "【MV】ユルファ(Yurufuwa) / センラ×nqrse×luz【オリジナル曲】"}, {"title": "秒針を噛む", "query": "【カラオケ】秒針を噛む《ずとまよ》(Off Vocal)±0", "videoId": "pEa0nykPxP0", "foundTitle": "【カラオケ】秒針を噛む《ずとまよ》(Off Vocal)±0"}, {"title": "火ノ要鎮", "query": "【Inst】火ノ要鎮 / 平田義久 (-2)", "videoId": "ezJpWF2hGsA", "foundTitle": "「火ノ要鎮」七滝今 / 平田義久"}, {"title": "さようなら、花泥棒さん", "query": "さようなら、花泥棒さん【ニコカラ】", "videoId": "nH4OOLHLg6g", "foundTitle": "さようなら、花泥棒さん【ニコカラ】"}, {"title": "絶頂讃歌", "query": "【カラオケ】絶頂讃歌《和ぬか》(Off Vocal)-3", "videoId": null, "foundTitle": null}, {"title": "心做し", "query": "【ニコカラ】心做し《off　vocal》", "videoId": "3SkNrZnoK5w", "foundTitle": "【GUMI】 心做し 【オリジナルPV】/【papiyon feat. GUMI】Kokoronashi 【Original】"}, {"title": "秘密の微笑み", "query": "【Inst】秘密の微笑み / 宮川 当 (+2)", "videoId": "unf3VVDjbPw", "foundTitle": "宮川 当 - 秘密の微笑み (Lyric Video)"}, {"title": "白い雪のプリンセスは", "query": "【ニコカラ】白い雪のプリンセスは【Off Vocal コーラス入り】.mp4", "videoId": "YWYIlq_l0Fg", "foundTitle": "【ニコカラ】白い雪のプリンセスは【Off Vocal コーラス入り】.mp4"}, {"title": "Don't say \"lazy\"", "query": "【カラオケ】Don't say “lazy”/桜高軽音部【平沢唯・秋山澪・田井中律・琴吹紬】", "videoId": "5CSNv9MNEC4", "foundTitle": "Don't say \"lazy\""}, {"title": "人生は最高の暇つぶし", "query": "【off vocal】人生は最高の暇つぶし／HoneyWorks【公式】", "videoId": "WQ5FFDyveFo", "foundTitle": "【off vocal】人生は最高の暇つぶし／HoneyWorks【公式】"}, {"title": "ワンダージャンク", "query": "【ニコカラ】 ワンダージャンク  【 Off vocal 】", "videoId": "SodjBKtaNT8", "foundTitle": "【ニコカラ】 ワンダージャンク  【 Off vocal 】"}, {"title": "革命道中 -On The Way-", "query": "【アコースティック伴奏】革命道中 On The Way - アイナ・ジ・エンド【オフボーカル】", "videoId": "uUe9kBjLJS0", "foundTitle": "【アコースティック伴奏】革命道中 On The Way - アイナ・ジ・エンド【オフボーカル】"}, {"title": "Vagi@", "query": "【vocal-removed】Vagi@ / Geloomy", "videoId": "xu3NicUuabc", "foundTitle": "Geloomy  vagi@"}, {"title": "東京は夜", "query": "東京は夜 Cover / めいちゃん feat.nqrse", "videoId": "eREpXJKKX7I", "foundTitle": "東京は夜 Cover / めいちゃん feat.nqrse"}, {"title": "God knows...", "query": "God knows... / 涼宮ハルヒ（平野綾） 練習用制作カラオケ", "videoId": "_pRWGV9cbPQ", "foundTitle": "God knows... / 涼宮ハルヒ（平野綾） 練習用制作カラオケ"}, {"title": "リバース", "query": "【 ニコカラ 】 リバース / necchi 【 Off vocal 】", "videoId": "QTZQ5Skmh2A", "foundTitle": "【 ニコカラ 】 リバース / necchi 【 Off vocal 】"}, {"title": "泡沫の夜", "query": "泡沫の夜 / nqrse", "videoId": "0nnVWl4qbWM", "foundTitle": "泡沫の夜 / nqrse"}, {"title": "怪奇小説", "query": "怪奇小説　歌ってみた／宮下遊", "videoId": "9fi_NIr0c2I", "foundTitle": "怪奇小説　歌ってみた／宮下遊"}, {"title": "ラブマシーン3。", "query": "【Inst】ラブマシーン3。 / A4。 (-3)", "videoId": "YNCrPqTocCM", "foundTitle": "【ニコカラ】 ラブマシーン3。 【Offvocal】＜修正版＞"}, {"title": "心という名の不可解", "query": "【カラオケ】心という名の不可解《Ado》(Off Vocal)±0", "videoId": "yuOKU14Vzq0", "foundTitle": "【カラオケ】心という名の不可解《Ado》(Off Vocal)±0"}, {"title": "いえない", "query": "【ニコカラ】いえない / ひらぎ【off vocal】【修正】", "videoId": "SuP_gK4q2a8", "foundTitle": "いえない / ひらぎ feat.初音ミク"}, {"title": "アウトサイダー", "query": "【カラオケ】アウトサイダー【off vocal】", "videoId": "IN_HPwLjjD4", "foundTitle": "【カラオケ】アウトサイダー【off vocal】"}, {"title": "泥中に咲く", "query": "【ニコカラ】 泥中に咲く 【 Off vocal 】", "videoId": "-CM8TJgAr6U", "foundTitle": "【ニコカラ】 泥中に咲く 【 Off vocal 】"}, {"title": "違うよ～＾＾", "query": "【Inst】違うよ～＾＾ / 只野 楓 (+3)", "videoId": "t4j63MLHvAM", "foundTitle": "只野 楓 - 違うよ～ ^ ^ (Official Video)"}];
+var player = null, apiReady = false;
+var current = -1;
+var shuffle = false, repeatMode = "all";
+var tried = {};
+
+var tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(tag);
+
+function playableIdxs(){
+  var r = [];
+  TRACKS.forEach(function(t,i){ if(t.videoId) r.push(i); });
+  return r;
+}
+function renderList(){
+  var ol = document.getElementById("trackList");
+  ol.innerHTML = "";
+  TRACKS.forEach(function(t,i){
+    var li = document.createElement("li");
+    if(!t.videoId) li.className = "unresolved";
+    if(i === current) li.classList.add("playing");
+    var no = document.createElement("span"); no.className = "no"; no.textContent = (i+1) + ".";
+    var tt = document.createElement("span"); tt.className = "t";
+    tt.textContent = t.title;
+    if(t.videoId && t.foundTitle){
+      var f = document.createElement("span"); f.className = "found"; f.textContent = t.foundTitle;
+      tt.appendChild(f);
+    }
+    li.appendChild(no); li.appendChild(tt);
+    if(!t.videoId){
+      var b = document.createElement("span"); b.className = "badge"; b.textContent = "検索";
+      li.appendChild(b);
+    }
+    li.addEventListener("click", function(){ onTrackClick(i); });
+    ol.appendChild(li);
+  });
+}
+function onTrackClick(i){
+  var t = TRACKS[i];
+  if(t.videoId){ playAt(i); }
+  else{ window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(t.query), "_blank"); }
+}
+function playAt(i){
+  current = i;
+  tried = {};
+  var t = TRACKS[i];
+  document.getElementById("nowPlaying").innerHTML = "再生中: <b></b>";
+  document.getElementById("nowPlaying").querySelector("b").textContent = t.title;
+  renderList();
+  if(player && apiReady){ player.loadVideoById(t.videoId); }
+  else { pendingId = t.videoId; }
+}
+var pendingId = null;
+function onYouTubeIframeAPIReady(){
+  player = new YT.Player("player", {
+    width: "100%", height: "100%",
+    playerVars: { autoplay: 0, rel: 0 },
+    events: { onReady: function(){ apiReady = true; if(pendingId){ player.loadVideoById(pendingId); pendingId = null; } },
+              onStateChange: onState, onError: onErr }
+  });
+}
+function nextIndex(){
+  var idxs = playableIdxs();
+  if(!idxs.length) return -1;
+  if(shuffle){
+    var cand = idxs.filter(function(x){ return x !== current && !tried[x]; });
+    if(!cand.length){ if(repeatMode === "all"){ tried = {}; cand = idxs.filter(function(x){ return x !== current; }); } else return -1; }
+    return cand[Math.floor(Math.random() * cand.length)];
+  }
+  var pos = idxs.indexOf(current);
+  if(pos >= 0 && pos < idxs.length - 1) return idxs[pos + 1];
+  if(repeatMode === "all") return idxs[0];
+  return -1;
+}
+function prevIndex(){
+  var idxs = playableIdxs();
+  var pos = idxs.indexOf(current);
+  if(pos > 0) return idxs[pos - 1];
+  if(repeatMode === "all" && idxs.length) return idxs[idxs.length - 1];
+  return -1;
+}
+function goNext(){
+  var n = nextIndex();
+  if(n >= 0){ tried[current] = true; playAt(n); }
+}
+function onState(e){
+  if(e.data === YT.PlayerState.ENDED){
+    if(repeatMode === "one"){ player.seekTo(0); player.playVideo(); return; }
+    goNext();
+  }
+}
+function onErr(){
+  tried[current] = true;
+  var n = nextIndex();
+  if(n >= 0 && n !== current) playAt(n);
+}
+document.getElementById("btnNext").addEventListener("click", goNext);
+document.getElementById("btnPrev").addEventListener("click", function(){ var p = prevIndex(); if(p >= 0) playAt(p); });
+document.getElementById("btnPlay").addEventListener("click", function(){
+  if(!player || !apiReady){ var idxs = playableIdxs(); if(idxs.length) playAt(idxs[0]); return; }
+  var s = player.getPlayerState();
+  if(s === YT.PlayerState.PLAYING) player.pauseVideo();
+  else if(current < 0){ var idxs2 = playableIdxs(); if(idxs2.length) playAt(idxs2[0]); }
+  else player.playVideo();
+});
+document.getElementById("btnShuffle").addEventListener("click", function(){
+  shuffle = !shuffle;
+  this.textContent = shuffle ? "🔀 シャッフル: ON" : "🔀 シャッフル: OFF";
+  this.classList.toggle("on", shuffle);
+});
+document.getElementById("btnRepeat").addEventListener("click", function(){
+  repeatMode = repeatMode === "all" ? "one" : (repeatMode === "one" ? "off" : "all");
+  this.textContent = "🔁 リピート: " + (repeatMode === "all" ? "全曲" : (repeatMode === "one" ? "1曲" : "OFF"));
+});
+renderList();
+</script>
+</body>
+</html>
